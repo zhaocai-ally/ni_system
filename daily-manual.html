@@ -1,0 +1,231 @@
+<!DOCTYPE html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>每日操作命令手册 · 期货风控系统</title><style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#0d1117;color:#c9d1d9;
+ font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","WenQuanYi Micro Hei",sans-serif;
+ -webkit-text-size-adjust:100%}
+.wrap{max-width:900px;margin:0 auto}
+h1{font-size:24px;color:#58a6ff;border-bottom:2px solid #21262d;padding-bottom:10px;margin:8px 0 18px}
+h2{font-size:19px;color:#e6edf3;margin:30px 0 12px;padding-left:10px;border-left:4px solid #58a6ff}
+h3{font-size:16px;color:#adbac7;margin:20px 0 8px}
+p{margin:10px 0}
+code{background:#161b22;color:#79c0ff;padding:2px 6px;border-radius:4px;
+ font:13px/1.5 ui-monospace,Consolas,Menlo,monospace;word-break:break-all}
+pre{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px 14px;
+ overflow-x:auto;margin:12px 0}
+pre code{background:none;color:#a5d6ff;padding:0;font-size:13px;white-space:pre}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px;
+ display:block;overflow-x:auto;white-space:nowrap}
+th,td{border:1px solid #30363d;padding:8px 10px;text-align:left}
+th{background:#161b22;color:#adbac7}
+tr:nth-child(even) td{background:#11151c}
+blockquote{margin:14px 0;padding:10px 14px;background:#161b22;
+ border-left:4px solid #d29922;color:#adbac7;border-radius:0 6px 6px 0}
+ul,ol{padding-left:24px;margin:10px 0}
+li{margin:5px 0}
+hr{border:0;border-top:1px solid #21262d;margin:26px 0}
+.toc{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:14px 18px;margin:16px 0}
+.toc a{color:#58a6ff;text-decoration:none;display:inline-block;margin:3px 0}
+.toc a:hover{text-decoration:underline}
+@media(max-width:600px){body{padding:10px;font-size:14px}h1{font-size:20px}h2{font-size:17px}}
+</style></head><body><div class='wrap'><div class="toc"><b>目录</b><br><a href="#s5">0. 三行速记（赶时间就看这里）</a><br><a href="#s9">1. 一天的时间轴</a><br><a href="#s15">2. 数据更新（盘前，最重要）</a><br><a href="#s34">3. 缓存刷新</a><br><a href="#s48">4. 盘前 / 盘中</a><br><a href="#s58">5. 记账与复盘</a><br><a href="#s74">6. 备份与还原</a><br><a href="#s90">7. 每周 / 每月</a><br><a href="#s97">8. 挂定时任务</a><br><a href="#s106">9. 故障速查</a><br><a href="#s109">10. 三条红线</a><br><a href="#s113">附：命令索引</a><br></div><h1>每日操作命令手册</h1>
+<blockquote>面向每天实战：数据维护、缓存刷新、下单前后检查、记账复盘、备份还原。</blockquote>
+<blockquote>所有命令均取自当前版本（v2.12.0+）的真实参数，可直接复制执行。</blockquote>
+<blockquote>Windows 用 PowerShell，Termux / Linux 把 <code>python</code> 换成 <code>python3</code>。</blockquote>
+<hr>
+<h2 id="s5">0. 三行速记（赶时间就看这里）</h2>
+<pre><code>.\每日更新.bat                 # ① 更新数据 + 刷缓存 + 自动备份（一条龙）
+python ni.py status            # ② 看账户、持仓、闸门
+python ni.py check --symbol NI # ③ 下单前过一遍风控</code></pre>
+<p>如果 <code>每日更新.bat</code> 没跑或报错，按第 2 节分步手动执行。</p>
+<hr>
+<h2 id="s9">1. 一天的时间轴</h2>
+<table><thead><tr><th>时段</th><th>该做什么</th><th>核心命令</th></tr></thead><tbody><tr><td><b>08:30</b>（建议）</td><td>更新数据、刷缓存、看日历</td><td><code>每日更新.bat</code> / 第 2 节</td></tr><tr><td>08:50</td><td>盘前检查</td><td><code>cache --do status</code>、<code>calendar</code>、<code>today</code></td></tr><tr><td>09:00–15:00</td><td>盯盘、下单前后检查</td><td><code>quote</code>/<code>watch</code>/<code>check</code>/<code>plan</code></td></tr><tr><td>21:00–02:30</td><td>夜盘（沪镍主力时段）</td><td><code>monitor --focus NI --detail</code></td></tr><tr><td>收盘后</td><td>记账 + 复盘</td><td><code>close</code>/<code>trades</code>/<code>postmortem</code></td></tr><tr><td>每周一次</td><td>全量备份 + 体检</td><td><code>backup --tier full</code>、<code>data --verify</code></td></tr></tbody></table>
+<h3>⚠️ 为什么建议 08:30 跑数据</h3>
+<p>沪镍夜盘（21:00–次日 02:30）属于<b>下一交易日</b>。16:00 跑只能拿到当天日盘，夜盘那一段要等次日。 <b>08:30 跑一次，前一交易日（含夜盘）已完整闭合</b>，日线和分钟线都不会少最后一段。</p>
+<p>如果你只做日内、不关心夜盘，16:30 跑也行——但数据会缺夜盘那根。</p>
+<hr>
+<h2 id="s15">2. 数据更新（盘前，最重要）</h2>
+<h3>2.1 一键（推荐）</h3>
+<pre><code># Windows
+.\每日更新.bat
+
+# Termux / Linux
+bash 每日更新.sh</code></pre>
+<p>它按固定顺序跑 6 步：日线 → 分钟线 → 天勤分钟线（默认关）→ <b>缓存重建</b> → 节假日 → 自动备份。</p>
+<pre><code>bash 每日更新.sh --dry-run            # 只看会跑什么，不执行
+bash 每日更新.sh --install-cron 08:30 # 挂定时任务（Termux）</code></pre>
+<p>可调参数（命令前加环境变量，不用改文件）：</p>
+<pre><code>set DO_MIN=0          # 跳过分钟线
+set CAL_NET=1         # 节假日联网补最新
+set MAX_AGE=6         # 6 小时内更新过的品种跳过
+set FORCE=1           # 清掉锁强制跑</code></pre>
+<h3>2.2 分步手动（一键脚本出错时用）</h3>
+<pre><code># ① 日线（EDB 源，无历史长度限制）
+python edb.py update --only NI,SS --periods daily --fill-settle
+
+# ② 分钟线（auto 档自动走新浪，相位兼容）
+python edb.py update --symbol NI0 --periods 5,15,30,60
+
+# ③ 缓存重建（清未来数据 + 重算 ATR/相关性/滑点/日历）
+python ni.py cache --do refresh
+
+# ④ 节假日与休市日历
+python ni.py calendar --do refresh --days 120
+
+# ⑤ 自动备份（平时 essential，每 7 天自动做一次 full）
+python ni.py autobackup</code></pre>
+<h3>🔴 顺序红线：更新必须在缓存重建之前</h3>
+<p><code>cache refresh</code> 内部会<b>先清掉未来日期的 K 线，再算 ATR</b>。 反过来，ATR 是用被污染的 K 线算出来的——<b>实测偏差 6.3%</b>。</p>
+<p>备份放最后，才能保证备份的是刚更新完的数据。</p>
+<h3>2.3 备用路径（edb.py 出问题时）</h3>
+<pre><code>python ni.py history --do update --symbol NI0 --min   # 日线 + 分钟线
+python ni.py history --do update --full               # 强制全量重抓（修复残缺）
+python ni.py history --do update --max-age 6          # 6 小时内更新过就跳过
+python ni.py history --do atr --rebuild-atr           # 只重算 ATR
+python ni.py history --do meta                        # 看增量元数据</code></pre>
+<p>⚠️ <code>history</code> 走新浪源；<code>edb.py</code> 日线走 EDB（历史更长）。<b>日常用 edb.py，它挂了再用 history。</b></p>
+<h3>2.4 数据源能力对照</h3>
+<table><thead><tr><th>数据</th><th>推荐源</th><th>能力</th><th>备注</th></tr></thead><tbody><tr><td>日线</td><td><b>EDB</b></td><td>全历史，无限量</td><td>不返回结算价，需 <code>--fill-settle</code></td></tr><tr><td>分钟线</td><td><b>新浪</b></td><td>约 1023 根（60 分钟 ≈ 4 个月）</td><td>只够补增量</td></tr><tr><td>分钟线</td><td>EDB</td><td>近 1 年</td><td>相位差 1 分钟，需对齐；<b>不推荐</b></td></tr><tr><td>分钟线</td><td>tqsdk</td><td>全历史（你现有 8622 根 ≈ 3 年）</td><td><b>试用期有限，到期不可再生</b></td></tr></tbody></table>
+<p>🔴 <b>tqsdk 攒下的分钟线丢了补不回来。</b> 第 6 节的备份不是可选项。</p>
+<hr>
+<h2 id="s34">3. 缓存刷新</h2>
+<h3>3.1 先看要不要刷</h3>
+<pre><code>python ni.py cache --do status</code></pre>
+<p>会列出 ATR、相关性、滑点、日历、价格缓存各自的<b>陈旧天数</b>，超过 <code>--stale</code>（默认 7 天）提示刷新。</p>
+<h3>3.2 全量刷新</h3>
+<pre><code>python ni.py cache --do refresh               # 全部重建（本地，不耗额度）
+python ni.py cache --do refresh --stale 3     # 陈旧阈值改 3 天
+python ni.py cache --do refresh --net         # 顺便联网更新日线
+python ni.py cache --do refresh --full        # 含品种适配等重模块（慢）</code></pre>
+<h3>3.3 只刷一项</h3>
+<pre><code>python ni.py cache --do refresh --only atr        # 只重算 ATR
+python ni.py cache --do refresh --only corr       # 只重算相关性（最耗时）
+python ni.py cache --do refresh --only slip       # 只重算滑点模型
+python ni.py cache --do refresh --only calendar   # 只重建日历
+python ni.py cache --do refresh --only price      # 只刷参考价
+python ni.py cache --do refresh --only future     # 只清未来日期的 K 线</code></pre>
+<p><code>--only future</code> 默认会先备份到 <code>data/backup_future</code>，加 <code>--no-backup</code> 可跳过。</p>
+<h3>3.4 手动加休市日</h3>
+<pre><code>python ni.py cache --do add-cal --date 2027-01-01 --desc &quot;元旦休市&quot;</code></pre>
+<p>节假日主数据源是 <code>chinesecalendar</code> 库（本地）。<b>没装就只剩周末</b>：</p>
+<pre><code>pip install chinesecalendar</code></pre>
+<hr>
+<h2 id="s48">4. 盘前 / 盘中</h2>
+<h3>4.1 盘前检查（5 分钟）</h3>
+<pre><code>python ni.py cache --do status     # 缓存是否陈旧
+python ni.py calendar --days 30    # 节假日、提保日、跳空日
+python ni.py data                  # 数据资产清单，看哪些文件没更新
+python ni.py today                 # 今日计划与持仓
+python ni.py status                # 账户、闸门、熔断状态</code></pre>
+<p><code>calendar</code> 会标出<b>节前提保日（T-1/T-2/T-3）、节前无夜盘、节后跳空</b>——下单前最该看的。</p>
+<h3>4.2 盯盘</h3>
+<pre><code>python ni.py quote --symbols NI2612 SS2612   # 行情快照
+python ni.py watch --live                    # 持仓监控（实时价）
+python ni.py monitor --focus NI --detail     # 多品种监控
+python ni.py tech --symbol NI --live         # 技术评级
+python ni.py levels --symbol NI              # 关键价位</code></pre>
+<h3>4.3 下单前后（必过）</h3>
+<pre><code>python ni.py check --symbol NI     # 风控闸门检查（下单前）
+python ni.py plan --live           # 手数/止损/风险预算
+python ni.py card --format html    # 交易卡片（Windows 推荐 html）
+python ni.py cost --symbol NI --live   # 成本与盈亏平衡胜率</code></pre>
+<p><code>plan</code> 会告诉你<b>能开几手、止损放哪、1R 是多少</b>。 <code>cost</code> 的盈亏平衡胜率是当前最该盯的数（见第 9 节）。</p>
+<hr>
+<h2 id="s58">5. 记账与复盘</h2>
+<h3>5.1 开平仓（系统内建仓）</h3>
+<pre><code>python ni.py open                                        # 交互开仓
+python ni.py open --at &quot;2026-10-09 23:15&quot; --note &quot;夜盘&quot;   # 补记时间
+python ni.py close --id 1 --price 121840
+python ni.py close --all --yes                           # 按实时价全平</code></pre>
+<p><code>--at</code> 支持 <code>2026/10/09 23:15:49</code>、<code>2026-10-09</code>、<code>20261009 2315</code>。 <b>格式错或填未来时间会直接拒绝</b>，不会悄悄按"现在"记。</p>
+<h3>5.2 补录券商成交（已有仓位/历史成交）</h3>
+<pre><code>python ni.py fill NI2612 2026/10/09 23:15:49 买开 119130 1
+python ni.py fill NI2612 2026/10/22 22:37:27 卖平 121840 1
+python ni.py fill --list     # 台账与待配对开仓
+python ni.py fill --undo     # 撤销最后一笔（连带还原持仓与权益）</code></pre>
+<p>参数顺序：<b>合约 日期 时间 方向 价格 手数</b>，缺则逐项询问。 方向支持 <code>买开/卖开/买平/卖平</code>，也认 <code>多开/空开/平多/平空</code>。</p>
+<p>⚠️ <b>持仓已在系统里时只补平仓那一条</b>——配对优先用真实持仓，再补开仓会凭空多一手。 认准输出里的「来源：真实持仓 #1」。</p>
+<h3>5.3 移动止损</h3>
+<pre><code>python ni.py move-stop --id 1 --price 120000 --reason &quot;达1R移至成本价&quot;</code></pre>
+<h3>5.4 查看与复盘</h3>
+<pre><code>python ni.py trades                       # 全部历史交易
+python ni.py trades --last 10             # 最近 10 笔
+python ni.py trades --top 5 --sort pnl --desc   # 最赚 5 笔
+python ni.py trades --top 3 --sort pnl          # 最亏 3 笔（正序，最小在前）
+python ni.py trades --symbol NI --win     # 某品种盈利单
+python ni.py trades --sort hold --desc    # 按持仓时长排
+python ni.py trades --csv out.csv         # 导出核对
+
+python ni.py today                        # 今日
+python ni.py postmortem                   # 复盘（默认最近交易日）
+python ni.py postmortem --recent 5        # 最近 5 个交易日
+python ni.py brief --symbol NI            # 简报（存到 data/snapshot/）</code></pre>
+<h3>5.5 修补历史缺口</h3>
+<pre><code>python ni.py patch                        # 列出缺口
+python ni.py patch --id 23 --fee 6.6      # 补手续费（不改盈亏！）
+python ni.py patch --id 3 --opened &quot;2026-07-15 09:00&quot;
+python ni.py patch --fix-fee --dry-run    # 批量补（先演练）
+python ni.py patch --fix-fee --yes</code></pre>
+<p>🔴 <b>补手续费绝不会动盈亏。</b> 那几笔的 <code>pnl</code> 早就扣过了，再减一次账本会凭空少钱。</p>
+<hr>
+<h2 id="s74">6. 备份与还原</h2>
+<h3>6.1 日常（自动）</h3>
+<pre><code>python ni.py autobackup            # auto 档：平时 essential，每 7 天自动 full
+python ni.py autobackup --tier full --full-every 7 --report</code></pre>
+<h3>6.2 手动全量（换机、大改前必做）</h3>
+<pre><code>python ni.py backup --tier full                    # 含全部历史行情（17MB+）
+python ni.py backup --tier full --dir &quot;D:\期货备份&quot;  # 设外部目录
+python ni.py backup --list                         # 列出现有备份</code></pre>
+<p>🔴 <b>一定要设外部目录。</b> 默认存在 <code>ni_system\backups\</code>，跟原始数据同一块盘——硬盘坏、误删、同步冲突，两边一起没。</p>
+<p>⚠️ 若用 Syncthing 同步 <code>ni_system</code>，<b>备份目录别放在同步范围内</b>，会产生冲突副本。</p>
+<h3>6.3 还原</h3>
+<pre><code>python ni.py restore --path &lt;zip&gt; --verify-only   # 先校验
+python ni.py restore --path &lt;zip&gt; --dry-run       # 演练
+python ni.py restore --path &lt;zip&gt;                 # 真还原</code></pre>
+<p>每个文件都记了 sha256，还原时自动校验。</p>
+<h3>6.4 快照（改数据前的小回退）</h3>
+<pre><code>python ni.py snapshot               # 改动交易/持仓时自动生成（保留 14 份）
+python ni.py snapshot --restore &lt;目录名&gt;
+python ni.py snapshot --restore &lt;目录名&gt; --file trades.json</code></pre>
+<h3>6.5 数据资产体检</h3>
+<pre><code>python ni.py data                  # 清单：大小、更新时间、是否可恢复
+python ni.py data --verify         # 完整性校验</code></pre>
+<p><code>★</code> 标记的是<b>丢失不可恢复</b>的文件（交易记录、持仓、成交明细、滑点模型、配置）。</p>
+<hr>
+<h2 id="s90">7. 每周 / 每月</h2>
+<h3>每周</h3>
+<pre><code>python ni.py backup --tier full --dir &quot;D:\期货备份&quot;
+python ni.py data --verify
+python edb.py audit-settle                 # 结算价体检（缺失/越界）
+python ni.py aibrief --do validate         # 逐笔数据质量校验
+python ni.py aibrief --do audit            # 手续费逐笔对账</code></pre>
+<h3>每月</h3>
+<pre><code>python ni.py import-fills --path &lt;券商成交明细&gt;         # 补滑点样本
+python ni.py import-fills --path &lt;明细&gt; --apply         # 直接写入交易记录
+python ni.py contract --symbol NI --refresh             # 刷新主力合约与到期日
+python ni.py patch                                      # 查缺口
+python ni.py cache --do refresh --full                  # 深度重建</code></pre>
+<p>🔴 <code>import-fills</code> 别拖：滑点占成本的 <b>86%~89%</b>，而样本 <code>fills.csv</code> 停更一个月后模型 <code>n</code> 就不长了。 用 <code>python ni.py cost --symbol NI</code> 看「校准模型（n=?）」——数字不动就说明源该补了。</p>
+<hr>
+<h2 id="s97">8. 挂定时任务</h2>
+<h3>Windows（任务计划程序）</h3>
+<ol><li><code>Win+R</code> → <code>taskschd.msc</code></li><li>创建基本任务 → 每天 → <b>08:30</b></li><li>操作：启动程序 → 选 <code>每日更新.bat</code></li><li>勾选「<b>不管用户是否登录都要运行</b>」</li></ol>
+<h3>Termux</h3>
+<pre><code>pkg install cronie termux-services python
+sv-enable crond          # 只需一次
+sv up crond              # 每次重启 Termux 后都要
+bash 每日更新.sh --install-cron 08:30
+sv status crond          # 显示 run 表示在跑</code></pre>
+<p>⚠️ 三个前置条件，缺一个就是空转：</p>
+<ol><li>手机<b>关掉电池优化</b>（否则 Termux 进程被杀）</li><li>联网</li><li><code>termux-setup-storage</code>（目录在 <code>/sdcard</code> 下时）</li></ol>
+<p>⚠️ <b>只在其中一台设备挂定时任务</b>，另一台手动跑。两边同时写会出冲突副本。</p>
+<hr>
+<h2 id="s106">9. 故障速查</h2>
+<table><thead><tr><th>现象</th><th>原因 / 处理</th></tr></thead><tbody><tr><td><code>每日更新.bat</code> 一堆"不是内部或外部命令"</td><td>文件被存成 LF 换行或 UTF-8。<b>CRLF + 纯 ASCII</b>，别用记事本另存</td></tr><tr><td>「此时不应有 .」</td><td>同上，cmd 特殊字符解析错位</td></tr><tr><td>提示锁未释放</td><td>上次异常退出。等 3 小时自动清，或 <code>set FORCE=1</code> 强制跑 / 双击 <code>清锁.bat</code></td></tr><tr><td><code>invalid choice: 'fill'</code></td><td><code>ni.py</code> 版本旧，漏了命令</td></tr><tr><td><code>No module named 'fillbook'</code></td><td>缺依赖文件，确保 <code>fillbook.py</code> 在根目录</td></tr><tr><td><code>engine has no attribute 'norm_dt'</code></td><td><code>engine.py</code> 版本旧，需一并覆盖</td></tr><tr><td><code>invalid choice</code> / <code>unrecognized arguments</code></td><td>参数名拼错，或该命令不支持这个参数</td></tr><tr><td>日线更新「新增 0」</td><td>可能真的没新数据，<b>也可能是源挂了</b>。用 <code>history --do meta</code> 看末条日期确认</td></tr><tr><td>分钟线网格冲突</td><td>EDB 分钟线相位差 1 分钟。<code>--src sina</code>，或让程序自动 +1 对齐（60 分钟仍会拒）</td></tr><tr><td>EDB 报 403</td><td>免费用户分钟线只有近 1 年。日线不受限</td></tr><tr><td>结算价等于收盘价</td><td>多数是正常的（长假/一字板）。用 <code>edb.py audit-settle</code> 看<b>缺失</b>和<b>越界</b>才是真问题</td></tr><tr><td>导入的包里缺文件</td><td>覆盖后跑 <code>python ni.py trades</code> 等冒烟命令确认</td></tr></tbody></table>
+<hr>
+<h2 id="s109">10. 三条红线</h2>
+<ol><li><b>顺序</b>：数据更新 → 缓存重建 → 备份。反了 ATR 会偏 6.3%，备份会存旧数据。</li><li><b>备份</b>：分钟线不可再生。全量备份必须落到<b>外部目录</b>。</li><li><b>不静默</b>：时间参数写错、源返回空、配对异常，系统都应当<b>报错或显式提示</b>。</li></ol>
+<p>看到「新增 0」「完成 N 项失败 0」这类清爽输出时，用末条日期核一次，别默认它成功了。</p>
+<hr>
+<h2 id="s113">附：命令索引</h2>
+<table><thead><tr><th>类别</th><th>命令</th></tr></thead><tbody><tr><td>数据更新</td><td><code>edb.py update</code> / <code>ni.py history</code> / <code>每日更新.bat</code></td></tr><tr><td>缓存</td><td><code>cache</code> / <code>calendar</code></td></tr><tr><td>行情</td><td><code>quote</code> / <code>watch</code> / <code>monitor</code> / <code>tech</code> / <code>levels</code></td></tr><tr><td>风控</td><td><code>check</code> / <code>plan</code> / <code>card</code> / <code>cost</code> / <code>compare</code> / <code>fit</code></td></tr><tr><td>记账</td><td><code>open</code> / <code>close</code> / <code>fill</code> / <code>log</code> / <code>move-stop</code> / <code>trades</code> / <code>patch</code></td></tr><tr><td>复盘</td><td><code>today</code> / <code>postmortem</code> / <code>review</code> / <code>brief</code> / <code>export</code></td></tr><tr><td>备份</td><td><code>backup</code> / <code>autobackup</code> / <code>restore</code> / <code>snapshot</code> / <code>data</code></td></tr><tr><td>账户</td><td><code>status</code> / <code>cash</code> / <code>config</code> / <code>sync</code></td></tr><tr><td>界面</td><td><code>启动界面.bat</code>（<code>ui\ui_server.py --port 8765</code>）</td></tr></tbody></table></div></body></html>

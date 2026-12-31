@@ -1,0 +1,106 @@
+reset_ledger.py 端到端回归报告
+结果：36 / 36 项通过
+隔离工程：/tmp/reset_ledger_test_dkqv6m0q/ni_system
+
+PASS 演练退出码 0（实际 0）
+PASS 整棵目录树 sha 完全不变
+PASS 输出包含计划与演练标记
+PASS 执行退出码 0（实际 0）
+v   data/positions.csv
+     empty_csv   data/daily.csv
+     config      data/config.json
+     delete      data/slip_model.json
+     delete      data/ui_prefs.json
+     delete      data/manifest.json
+     move        data/trades.json.bak
+     move        data/ai_context_20261023.md
+     move_dir    data/snapshots
+     move_dir    data/snapshot
+----------------------------------------------------------------------------
+  ③ 保持不动：data/history/ 3 个文件 0.00 MB、instruments.json、tq_account.json、archive_config.json、ATR/相关性/日历/合约表
+----------------------------------------------------------------------------
+  ✓ 完成。归档 ledger_archive_20261106-222220（13 项原件，可 --undo）
+  ✓ 行情 3 个文件 0.00 MB 未动
+  ✓ 权益/本金 已重置为 28,000.00 元，累计盈亏归零
+----------------------------------------------------------------------------
+  验证：  python ni.py data
+          python ni.py trades
+          python ni.py status
+  回滚：  python reset_ledger.py --undo
+  完整回滚（含历史）：python ni.py restore --path <上面那个 zip>
+----------------------------------------------------------------------------
+  ⚠ backups/ 里的旧 zip 仍含旧账本；要真正出厂，把归档和旧备份
+    拷到项目目录之外（或确认不需要后删除），别让它们跟数据同盘。
+============================================================================
+
+PASS trades.json 清空为 []
+PASS positions.json 清空为 []
+PASS fills.csv 只留表头
+PASS daily.csv 只留表头
+PASS equity / initial_capital 回到 28000
+PASS 券商权益与旧校准值已清（未改本金去凑对账缺口）
+PASS 熔断阈值默认保留
+PASS 旧滑点模型已删
+PASS 显示偏好已删
+PASS 两组快照目录已移入归档
+PASS AI 上下文已移入归档
+PASS 旧账本 .bak 已移入归档
+PASS 行情/规格/账号/备份配置/ATR/缓存 共 10 个文件 sha 全部未变
+PASS 归档与 manifest 已生成
+PASS 归档记录 13 项原件
+PASS manifest 记下 full 备份路径且文件存在
+PASS full 备份 zip 已生成且非空
+PASS 回滚退出码 0（实际 0）
+PASS trades.json sha 与初始完全一致
+PASS config.json sha 与初始完全一致
+PASS positions.json sha 与初始完全一致
+PASS 快照目录已还原
+PASS 上下文与 .bak 已还原
+PASS 被删的派生文件已还原
+PASS 回滚后行情仍未被触碰
+PASS 备份失败时非零退出（实际 2）
+PASS 给出明确的中止提示：'t_ledger_test_dkqv6m0q/ni_system\n  ① 先做全量备份（含 history）…\n  ✕ 已中止：备份失败，已中止，未改动任何文件。\n\n============================================================================\n'
+PASS 失败后整棵目录树 sha 完全不变
+PASS 主程序缺失时 --undo 仍可用
+PASS 清单定义不含 history/账号/备份配置
+PASS 运行期清单不含 history
+PASS 运行期清单不含账号与备份配置
+
+--- 正式执行输出 ---
+============================================================================
+  清空账本 · 保留行情 · 可回滚
+----------------------------------------------------------------------------
+  工程  /tmp/reset_ledger_test_dkqv6m0q/ni_system
+  ① 先做全量备份（含 history）…
+  ✓ 备份 期货风控备份-pre-reset-20261106-222220.zip  (0.00 MB)
+----------------------------------------------------------------------------
+  ② 待处理 13 项   初始本金 28,000.00 元（来源：--principal）
+     empty_json  data/trades.json
+     empty_json  data/positions.json
+     empty_csv   data/fills.csv
+     empty_csv   data/positions.csv
+     empty_csv   data/daily.csv
+     config      data/config.json
+     delete      data/slip_model.json
+     delete      data/ui_prefs.json
+     delete      data/manifest.json
+     move        data/trades.json.bak
+     move        data/ai_context_20261023.md
+     move_dir    data/snapshots
+     move_dir    data/snapshot
+----------------------------------------------------------------------------
+  ③ 保持不动：data/history/ 3 个文件 0.00 MB、instruments.json、tq_account.json、archive_config.json、ATR/相关性/日历/合约表
+----------------------------------------------------------------------------
+  ✓ 完成。归档 ledger_archive_20261106-222220（13 项原件，可 --undo）
+  ✓ 行情 3 个文件 0.00 MB 未动
+  ✓ 权益/本金 已重置为 28,000.00 元，累计盈亏归零
+----------------------------------------------------------------------------
+  验证：  python ni.py data
+          python ni.py trades
+          python ni.py status
+  回滚：  python reset_ledger.py --undo
+  完整回滚（含历史）：python ni.py restore --path <上面那个 zip>
+----------------------------------------------------------------------------
+  ⚠ backups/ 里的旧 zip 仍含旧账本；要真正出厂，把归档和旧备份
+    拷到项目目录之外（或确认不需要后删除），别让它们跟数据同盘。
+============================================================================
